@@ -211,32 +211,42 @@ def main():
     st.set_page_config(page_title='Quantum Double Well | Diego Valera',page_icon='⚛️',layout='wide')
     st.title('Quantum double well')
     st.markdown('**Diego Alejandro Valera Contreras**')
-    stationary,tunneling=st.tabs(['01 · Stationary eigenstates','02 · Time evolution'])
-    with stationary:
-        st.subheader('Potential parameters')
-        left,right=st.columns(2)
-        V0=left.slider('Barrier height V₀',0.0,20.0,10.0,0.1,key='height',
+
+    # Shared controls outside the tabs: always accessible in either view.
+    # No form or submit button; Streamlit recomputes on every slider change.
+    st.subheader('Potential parameters')
+    left, right = st.columns(2)
+    with left:
+        V0 = st.slider('Barrier height V₀', min_value=0.0, max_value=20.0,
+                       value=10.0, step=0.1, key='height',
                        help='Height of the central rectangular barrier.')
-        a=right.slider('Barrier half-width a',0.10,2.00,1.00,0.01,key='half_width',
-                       help='The barrier runs from −a to +a; full width = 2a.')
-        st.caption(f'Barrier width = {2*a:.2f} · Infinite walls at x = ±{a+1:.2f} · Fixed parameters: b = m = ℏ = 1.')
-        model=DoubleWell(a=a,V0=V0)
-        sol=model.solve()
-        x=np.unique(np.r_[np.linspace(-model.L,model.L,1201),-a,0,a])
-        cols=st.columns(4)
-        cols[0].metric('Symmetric energy Eₛ',f'{sol.ES:.10f}')
-        cols[1].metric('Antisymmetric energy Eₐ',f'{sol.EA:.10f}')
-        cols[2].metric('Energy splitting ΔE',f'{sol.delta:.6e}')
-        cols[3].metric('Tunneling period T',f'{sol.period:.6g}' if np.isfinite(sol.period) else 'Unresolved')
-        st.caption('Dimensionless units · ΔE = Eₐ − Eₛ · T = 2πℏ/ΔE')
-        st.plotly_chart(stationary_figure(sol,x),use_container_width=True,key='stationary')
-        st.caption(f'Symmetric: {regime(sol.ES,V0)}  |  Antisymmetric: {regime(sol.EA,V0)}')
+    with right:
+        a = st.slider('Barrier half-width a', min_value=0.10, max_value=2.00,
+                      value=1.00, step=0.01, key='half_width',
+                      help='The barrier spans −a to +a; full width = 2a.')
+    model = DoubleWell(a=a, V0=V0)
+    sol = model.solve()
+    x = np.unique(np.r_[np.linspace(-model.L, model.L, 1201), -a, 0, a])
+    st.caption(f'Barrier width 2a = {2*a:.2f} · Walls at ±{model.L:.2f} · b = m = ℏ = 1')
+
+    # Shared energy readout, including small splittings in scientific notation.
+    st.latex(r"\Delta E = E_A-E_S")
+    st.metric('Energy splitting ΔE', f'{sol.delta:.10e}')
+    st.divider()
+    stationary, tunneling = st.tabs(['01 · Stationary eigenstates', '02 · Time evolution'])
+    with stationary:
+        cols = st.columns(3)
+        cols[0].metric('Symmetric energy Eₛ', f'{sol.ES:.10f}')
+        cols[1].metric('Antisymmetric energy Eₐ', f'{sol.EA:.10f}')
+        cols[2].metric('Tunneling period T', f'{sol.period:.6g}' if np.isfinite(sol.period) else 'Unresolved')
+        st.plotly_chart(stationary_figure(sol, x), use_container_width=True, key='stationary')
+        st.caption(f'Symmetric: {regime(sol.ES, V0)}  |  Antisymmetric: {regime(sol.EA, V0)}')
     with tunneling:
-        if sol.delta <= 0 or sol.delta < 1e-13*max(1,sol.EA):
-            st.warning('Energy splitting is not reliably resolved at float64 precision. Reduce V₀ or a in the first tab.')
+        if sol.delta <= 0 or sol.delta < 1e-13*max(1, sol.EA):
+            st.warning('Energy splitting is not reliably resolved at float64 precision. Reduce V₀ or a.')
         else:
-            st.plotly_chart(animation_figure(sol,x,'R'),use_container_width=True,key='animation')
+            st.plotly_chart(animation_figure(sol, x, 'R'), use_container_width=True, key='animation')
 
 
-if __name__=='__main__':
+if __name__ == '__main__':
     main()
